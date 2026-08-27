@@ -3,7 +3,7 @@ cmake_minimum_required (VERSION 3.1)
 project (CrashRpt)
 
 # CrashRpt version number
-set (CRASHRPT_VER 1500)
+set (CRASHRPT_VER 1600)
 
 # Check supported generators
 if(NOT MSVC OR ${MSVC_VERSION} LESS 1600)
@@ -16,7 +16,11 @@ option(CRASHRPT_LINK_CRT_AS_DLL "If set (default), CrashRpt modules link C run-t
 option(CRASHRPT_BUILD_DEMOS "If set (default), CrashRpt builds the demo projects." ON)
 option(CRASHRPT_BUILD_TESTS "If set (default), CrashRpt builds the test projects." ON)
 
-ADD_DEFINITIONS("/W4 /wd4456 /wd4458 /MP /Oy- /EHsc")
+string(REGEX REPLACE "/W[0-4]" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+string(REGEX REPLACE "/W[0-4]" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} /W4 /wd4456 /wd4458 /MP /Oy-")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W4 /wd4456 /wd4458 /MP /Oy- /EHsc")
+add_definitions(-DUNICODE -D_UNICODE)
 
 if(MSVC_VERSION LESS 1910 )
   set( DBGHELP_USE_INSTALLED_SDK True )
@@ -116,7 +120,14 @@ endif()
 IF(CRASHRPT_BUILD_DEMOS)
 add_subdirectory("demos/ConsoleDemo")
 add_subdirectory("demos/WTLDemo")
-add_subdirectory("demos/MFCDemo")
+# MFCDemo requires the optional "C++ MFC for latest build tools" VS component.
+# Skip it when the MFC headers are not present instead of failing the build.
+find_file(MFC_AFXWIN_HEADER afxwin.h PATHS "$ENV{VCToolsInstallDir}atlmfc/include")
+IF(MFC_AFXWIN_HEADER)
+  add_subdirectory("demos/MFCDemo")
+ELSE()
+  message(STATUS "MFC headers not found - skipping demos/MFCDemo.")
+ENDIF()
 ENDIF()
 
 add_subdirectory("reporting/crashrpt")

@@ -1,4 +1,26 @@
 ======= Change History ========
+--- Ver. 1.6.0 ---
+
+- New: Added Utility::SetPerMonitorDpiAwareness(), which makes the process
+       Per-Monitor-DPI-Aware V2 with graceful fallback on older Windows versions
+       (SetProcessDpiAwarenessContext -> SetProcessDpiAwareness -> SetProcessDPIAware).
+
+- Fixed: Screenshots were cropped on monitors using a display scaling factor other
+       than 100%. Window and screen rectangles were virtualized by Windows and thus
+       did not match the physical pixels captured by BitBlt(). DPI awareness is now
+       enabled before any rectangle is queried in CScreenCapture::TakeDesktopScreenshot(),
+       which affects the SCREENSHOT_TYPE_MAIN_WINDOW and
+       SCREENSHOT_TYPE_ALL_PROCESS_WINDOWS capture types.
+
+- Fixed: MSVC compiler flags are now set through CMAKE_C_FLAGS / CMAKE_CXX_FLAGS
+       instead of add_definitions(). The default /W3 warning level is stripped before
+       /W4 is appended, which removes the D9025 'overriding /W3 with /W4' warnings,
+       and /EHsc is no longer passed to C source files.
+
+- Fixed: The MFCDemo project is no longer built by default. It requires the optional
+       'C++ MFC for latest build tools' Visual Studio component and failed with
+       'Cannot open include file: afxwin.h' when that component was not installed.
+
 
 --- Ver. 1.4.3 ---
 

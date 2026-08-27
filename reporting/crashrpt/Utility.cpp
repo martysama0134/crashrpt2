@@ -18,6 +18,14 @@ be found in the Authors.txt file in the root of the source tree.
 #include "resource.h"
 #include "strconv.h"
 
+#ifndef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+#define DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 ((HANDLE)-4)
+#endif
+
+#ifndef PROCESS_PER_MONITOR_DPI_AWARE
+#define PROCESS_PER_MONITOR_DPI_AWARE 2
+#endif
+
 CString Utility::getAppName()
 {
     TCHAR szFileName[_MAX_PATH];
@@ -588,6 +596,45 @@ long Utility::GetFileSize(const TCHAR *fileName)
         return -1;
     //assert(0 == fileInfo.nFileSizeHigh);
     return (long)fileInfo.nFileSizeLow;
+}
+
+void Utility::SetPerMonitorDpiAwareness()
+{
+    typedef BOOL(WINAPI* PFN_SetProcessDpiAwarenessContext)(HANDLE);
+    typedef HRESULT(WINAPI* PFN_SetProcessDpiAwareness)(int);
+    typedef BOOL(WINAPI* PFN_SetProcessDPIAware)(void);
+
+    HMODULE hUser32 = GetModuleHandle(_T("user32.dll"));
+    if (hUser32 != NULL)
+    {
+        // Windows 10 1703+
+        PFN_SetProcessDpiAwarenessContext pfnContext =
+            (PFN_SetProcessDpiAwarenessContext)GetProcAddress(hUser32, "SetProcessDpiAwarenessContext");
+        if (pfnContext != NULL && pfnContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2))
+            return;
+    }
+
+    HMODULE hShcore = LoadLibrary(_T("shcore.dll"));
+    if (hShcore != NULL)
+    {
+        // Windows 8.1+
+        PFN_SetProcessDpiAwareness pfnAwareness =
+            (PFN_SetProcessDpiAwareness)GetProcAddress(hShcore, "SetProcessDpiAwareness");
+        if (pfnAwareness != NULL && SUCCEEDED(pfnAwareness(PROCESS_PER_MONITOR_DPI_AWARE)))
+        {
+            FreeLibrary(hShcore);
+            return;
+        }
+        FreeLibrary(hShcore);
+    }
+
+    // Vista+ system-DPI fallback
+    {
+        PFN_SetProcessDPIAware pfnLegacy =
+            (PFN_SetProcessDPIAware)GetProcAddress(hUser32, "SetProcessDPIAware");
+        if (pfnLegacy != NULL)
+            pfnLegacy();
+    }
 }
 
 BOOL Utility::IsFileSearchPattern(CString sFileName)

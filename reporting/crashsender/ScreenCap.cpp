@@ -42,6 +42,12 @@ BOOL CScreenCapture::TakeDesktopScreenshot(
 	// This method takes the desktop screenshot (screenshot of entire virtual screen
 	// or screenshot of the main window, or screenshot of all process windows).
 
+	// Make this process Per-Monitor-V2 DPI aware before querying any window or
+	// screen rectangle. Otherwise Windows virtualizes the returned coordinates
+	// for monitors having a scaling factor other than 100%, which would result
+	// in cropped window screenshots.
+	Utility::SetPerMonitorDpiAwareness();
+
 	// First, we need to calculate the area rectangle to capture
     std::vector<CRect> wnd_list; // List of window rectangles
 
@@ -702,8 +708,3 @@ BOOL CScreenCapture::FindWindows(DWORD dwProcessId, BOOL bAllProcessWindows, std
 
     return TRUE;
 }
-
-
-
-
-
