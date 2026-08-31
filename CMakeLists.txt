@@ -17,7 +17,11 @@ option(CRASHRPT_BUILD_DEMOS "If set (default), CrashRpt builds the demo projects
 option(CRASHRPT_BUILD_TESTS "If set (default), CrashRpt builds the test projects." ON)
 option(CRASHRPT_INSTALL_PDB "If set (default), CrashRpt also installs PDB files." ON)
 
-ADD_DEFINITIONS("/W4 /wd4456 /wd4458 /MP /Oy- /EHsc")
+string(REGEX REPLACE "/W[0-4]" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+string(REGEX REPLACE "/W[0-4]" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+set(CMAKE_C_FLAGS   "${CMAKE_C_FLAGS} /W4 /wd4456 /wd4458 /MP /Oy-")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /W4 /wd4456 /wd4458 /MP /Oy- /EHsc")
+add_definitions(-DUNICODE -D_UNICODE)
 
 if(MSVC_VERSION LESS 1910 )
   set( DBGHELP_USE_INSTALLED_SDK True )
@@ -117,7 +121,20 @@ endif()
 IF(CRASHRPT_BUILD_DEMOS)
 add_subdirectory("demos/ConsoleDemo")
 add_subdirectory("demos/WTLDemo")
-add_subdirectory("demos/MFCDemo")
+# MFCDemo requires the optional "C++ MFC for latest build tools" VS component.
+# Skip it when the MFC headers are not present instead of failing the build.
+# Look next to the active compiler toolset first; VCToolsInstallDir is only
+# set inside a VS developer prompt.
+get_filename_component(_vc_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+get_filename_component(_vc_tools_dir "${_vc_bin_dir}/../../.." ABSOLUTE)
+find_file(MFC_AFXWIN_HEADER afxwin.h
+  PATHS "${_vc_tools_dir}/atlmfc/include" "$ENV{VCToolsInstallDir}atlmfc/include"
+  NO_DEFAULT_PATH)
+IF(MFC_AFXWIN_HEADER)
+  add_subdirectory("demos/MFCDemo")
+ELSE()
+  message(STATUS "MFC headers not found - skipping demos/MFCDemo.")
+ENDIF()
 ENDIF()
 
 add_subdirectory("reporting/crashrpt")
