@@ -1,5 +1,36 @@
 ======= Change History ========
 
+--- Ver. 2.2 ---
+
+- Fixed: Screenshots were cropped on monitors using a display scaling factor other
+       than 100%. Rectangles are now queried under a thread-scoped Per-Monitor-V2
+       DPI awareness context inside CScreenCapture::TakeDesktopScreenshot(), which
+       affects the SCREENSHOT_TYPE_MAIN_WINDOW and SCREENSHOT_TYPE_ALL_PROCESS_WINDOWS
+       capture types. (Thanks to Kai Zoellner)
+
+- Fixed: The bundled dbghelp.h left its extern "C" block unclosed, which broke any
+       C++ translation unit including it. The #include <dbghelp.h> in the public
+       CrashRpt.h is restored, so consumers no longer need to pre-include it for
+       MINIDUMP_TYPE. (Thanks to Kai Zoellner)
+
+- Fixed: MSVC compiler flags are now set through CMAKE_C_FLAGS / CMAKE_CXX_FLAGS
+       instead of add_definitions(). The default /W3 warning level is stripped before
+       /W4 is appended, which removes the D9025 'overriding /W3 with /W4' warnings,
+       and /EHsc is no longer passed to C source files. UNICODE is now defined
+       alongside _UNICODE. (Thanks to Kai Zoellner)
+
+- Fixed: The MFCDemo project is skipped with a status message when the optional
+       'C++ MFC for latest build tools' Visual Studio component is not installed,
+       instead of failing the build with 'Cannot open include file: afxwin.h'.
+       (Thanks to Kai Zoellner)
+
+- New: PDB files are installed next to the binaries by the CMake install target;
+       controlled by the CRASHRPT_INSTALL_PDB option (default ON).
+       (Thanks to Andreas Schoenle)
+
+- Note: CRASHRPT_VER stays at 1500; it names the CrashSender/CrashRpt binaries and
+       must match the checked-in project files.
+
 --- Ver. 1.4.3 ---
 
 - New: Crash log files are now saved under Logs subdirectory of error report directory.
