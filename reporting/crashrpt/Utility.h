@@ -107,6 +107,21 @@ namespace Utility
 
 	// Returns file size
 	long GetFileSize(const TCHAR *fileName);
+
+	// Raises the calling thread's DPI awareness to Per-Monitor (V2 when
+	// available) for the object's lifetime, so window and screen rectangles
+	// are returned in physical pixels instead of DPI-virtualized ones.
+	// Restores the previous thread context on destruction. On systems without
+	// per-thread DPI awareness (pre-Windows 10 1607) falls back to raising the
+	// process-wide awareness once, which only helps if no window exists yet.
+	class CScopedDpiAwareness
+	{
+	public:
+		CScopedDpiAwareness();
+		~CScopedDpiAwareness();
+	private:
+		HANDLE m_hPrevContext; // Previous thread DPI context, NULL if not changed
+	};
 };
 
 #endif	// _UTILITY_H_

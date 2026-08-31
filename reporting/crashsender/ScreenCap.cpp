@@ -42,6 +42,11 @@ BOOL CScreenCapture::TakeDesktopScreenshot(
 	// This method takes the desktop screenshot (screenshot of entire virtual screen
 	// or screenshot of the main window, or screenshot of all process windows).
 
+	// Query window/screen rectangles and BitBlt() with per-monitor DPI
+	// awareness; otherwise Windows returns virtualized coordinates on
+	// monitors scaled above 100% and the captured windows come out cropped.
+	Utility::CScopedDpiAwareness dpiAwareness;
+
 	// First, we need to calculate the area rectangle to capture
     std::vector<CRect> wnd_list; // List of window rectangles
 

@@ -590,6 +590,86 @@ long Utility::GetFileSize(const TCHAR *fileName)
     return (long)fileInfo.nFileSizeLow;
 }
 
+// DPI awareness constants missing from pre-Windows-10 SDK headers
+#ifndef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE
+#define DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE ((HANDLE)-3)
+#endif
+#ifndef DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+#define DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 ((HANDLE)-4)
+#endif
+#ifndef PROCESS_PER_MONITOR_DPI_AWARE
+#define PROCESS_PER_MONITOR_DPI_AWARE 2
+#endif
+
+typedef HANDLE (WINAPI* PFN_SetThreadDpiAwarenessContext)(HANDLE);
+
+static PFN_SetThreadDpiAwarenessContext GetSetThreadDpiAwarenessContext()
+{
+    HMODULE hUser32 = GetModuleHandle(_T("user32.dll"));
+    if(hUser32==NULL)
+        return NULL;
+    return (PFN_SetThreadDpiAwarenessContext)
+        GetProcAddress(hUser32, "SetThreadDpiAwarenessContext");
+}
+
+Utility::CScopedDpiAwareness::CScopedDpiAwareness()
+    : m_hPrevContext(NULL)
+{
+    // Windows 10 1607+: per-thread awareness. Preferred because it works even
+    // after windows have been created and leaves the rest of the process (the
+    // CrashSender UI) under DPI virtualization.
+    PFN_SetThreadDpiAwarenessContext pfnSetThread = GetSetThreadDpiAwarenessContext();
+    if(pfnSetThread!=NULL)
+    {
+        m_hPrevContext = pfnSetThread(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        if(m_hPrevContext==NULL) // V2 needs 1703+, retry with V1
+            m_hPrevContext = pfnSetThread(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE);
+        return;
+    }
+
+    // Pre-1607 fallback: raise the process-wide awareness once. This has no
+    // effect if a window was already created (GUI mode), but fixes captures
+    // taken before any UI exists (silent mode).
+    static BOOL bProcessDpiSet = FALSE;
+    if(bProcessDpiSet)
+        return;
+    bProcessDpiSet = TRUE;
+
+    typedef HRESULT (WINAPI* PFN_SetProcessDpiAwareness)(int);
+    typedef BOOL (WINAPI* PFN_SetProcessDPIAware)(void);
+
+    HMODULE hShcore = LoadLibrary(_T("shcore.dll"));
+    if(hShcore!=NULL)
+    {
+        // Windows 8.1+
+        PFN_SetProcessDpiAwareness pfnAwareness =
+            (PFN_SetProcessDpiAwareness)GetProcAddress(hShcore, "SetProcessDpiAwareness");
+        HRESULT hr = (pfnAwareness!=NULL)?pfnAwareness(PROCESS_PER_MONITOR_DPI_AWARE):E_FAIL;
+        FreeLibrary(hShcore);
+        if(SUCCEEDED(hr))
+            return;
+    }
+
+    // Vista+ system-DPI fallback
+    HMODULE hUser32 = GetModuleHandle(_T("user32.dll"));
+    if(hUser32!=NULL)
+    {
+        PFN_SetProcessDPIAware pfnLegacy =
+            (PFN_SetProcessDPIAware)GetProcAddress(hUser32, "SetProcessDPIAware");
+        if(pfnLegacy!=NULL)
+            pfnLegacy();
+    }
+}
+
+Utility::CScopedDpiAwareness::~CScopedDpiAwareness()
+{
+    if(m_hPrevContext==NULL)
+        return;
+    PFN_SetThreadDpiAwarenessContext pfnSetThread = GetSetThreadDpiAwarenessContext();
+    if(pfnSetThread!=NULL)
+        pfnSetThread(m_hPrevContext);
+}
+
 BOOL Utility::IsFileSearchPattern(CString sFileName)
 {
 	// Remove the "\\?\" prefix in case of a long path name
