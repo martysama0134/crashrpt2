@@ -3831,8 +3831,11 @@ RangeMapWrite(
     _Out_opt_ PDWORD DoneBytes
     );
 
-#include <poppack.h>
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
 
+#include <poppack.h>
 
 #include <minidumpapiset.h>
 
